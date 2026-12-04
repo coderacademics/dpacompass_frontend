@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
     AlertCircle,
     AlertTriangle,
+    ArrowLeft,
     CheckCircle2,
     ChevronDown,
     ChevronRight,
@@ -18,6 +19,9 @@ import {
     breachApi,
     getDataBreachChecklistReport,
 } from "../../../utilities/breachApi";
+import { useNavigate, useParams } from "react-router-dom";
+
+
 
 const formatDate = (value) => {
     if (!value) return "Not available";
@@ -239,7 +243,9 @@ function ScannerCard({ scanner, index }) {
     );
 }
 
-export default function SelfCheckDataBreachResult({ publicAuditId }) {
+export default function SelfCheckDataBreachResult() {
+    const navigate = useNavigate();
+    const { publicAuditId } = useParams();
     const [result, setResult] = useState(null);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
@@ -274,6 +280,8 @@ export default function SelfCheckDataBreachResult({ publicAuditId }) {
                     throw new Error(response?.message || response?.error_message || "Unable to retrieve the scan result.");
                 }
                 setResult(response);
+                console.log("Data Breach Result:", response);
+                
             } catch (err) {
                 setError(err?.message || "Unable to load the technical scan result.");
                 setResult(null);
@@ -361,7 +369,7 @@ export default function SelfCheckDataBreachResult({ publicAuditId }) {
     }
 
     return (
-        <div className="space-y-6 text-slate-700">
+        <div className="space-y-6 text-slate-700 m-15">
             <style>{`
                 @keyframes card-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
                 @keyframes bar-grow { from { width: 0; } to { width: var(--bar-width); } }
@@ -373,22 +381,71 @@ export default function SelfCheckDataBreachResult({ publicAuditId }) {
             `}</style>
             <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                 <div className="border-b border-slate-100 bg-gradient-to-r from-slate-50 to-white p-5 sm:p-6">
+                    {/* Back to scans */}
+                    <button
+                        type="button"
+                        onClick={() => navigate(-1)}
+                        className="mb-4 inline-flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm font-semibold text-slate-600 transition hover:bg-blue-50 hover:text-blue-700"
+                    >
+                        <ArrowLeft size={16} />
+                        Back to My Scans
+                    </button>
+
                     <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                         <div className="flex items-start gap-3">
-                            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700"><ShieldAlert size={22} /></span>
+                            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
+                                <ShieldAlert size={22} />
+                            </span>
+
                             <div className="min-w-0">
-                                <p className="text-xs font-bold uppercase tracking-[0.16em] text-blue-700">PII-in-Transit Scanner</p>
-                                <h2 className="mt-1 text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl">Data Breach Assessment</h2>
-                                <p className="mt-1 break-all text-sm text-slate-500">{publicAuditId}</p>
+                                <p className="text-xs font-bold uppercase tracking-[0.16em] text-blue-700">
+                                    PII-in-Transit Scanner
+                                </p>
+
+                                <h2 className="mt-1 text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl">
+                                    Data Breach Assessment
+                                </h2>
+
+                                <p className="mt-1 break-all text-sm text-slate-500">
+                                    {publicAuditId}
+                                </p>
                             </div>
                         </div>
-                        <button type="button" onClick={() => loadResult(true)} disabled={refreshing || loading} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-blue-300 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-60">
-                            <RefreshCw size={15} className={refreshing ? "animate-spin" : ""} /> Refresh
+
+                        <button
+                            type="button"
+                            onClick={() => loadResult(true)}
+                            disabled={refreshing || loading}
+                            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-blue-300 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                            <RefreshCw
+                                size={15}
+                                className={refreshing ? "animate-spin" : ""}
+                            />
+                            Refresh
                         </button>
                     </div>
+
                     <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                        <div className="flex min-w-0 items-center gap-2 text-xs text-slate-500"><Globe size={14} className="shrink-0" /><span className="truncate">{result?.target_url || checklistReport?.audit?.target_url || "Website not available"}</span></div>
-                        <div className="flex items-center gap-2 text-xs text-slate-500"><Clock3 size={14} /><span>Completed: {formatDate(result?.completed_at || checklistReport?.audit?.completed_at)}</span></div>
+                        <div className="flex min-w-0 items-center gap-2 text-xs text-slate-500">
+                            <Globe size={14} className="shrink-0" />
+                            <span className="truncate">
+                                {result?.target_url ||
+                                    checklistReport?.audit?.target_url ||
+                                    "Website not available"}
+                            </span>
+                        </div>
+
+                        <div className="flex items-center gap-2 text-xs text-slate-500">
+                            <Clock3 size={14} />
+                            <span>
+                                Completed:{" "}
+                                {formatDate(
+                                    result?.completed_at ||
+                                    checklistReport?.audit?.completed_at
+                                )}
+                            </span>
+                        </div>
                     </div>
                 </div>
 
@@ -416,14 +473,14 @@ export default function SelfCheckDataBreachResult({ publicAuditId }) {
                                         <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-600 shadow-sm">{summary.findings_count ?? 0} total</span>
                                     </div>
                                     <div className="mb-4 flex h-3 overflow-hidden rounded-full bg-slate-100" aria-label="Finding severity distribution">
-                                        {[{key:"CRITICAL",color:"bg-rose-500"},{key:"HIGH",color:"bg-orange-400"},{key:"MEDIUM",color:"bg-amber-400"},{key:"LOW",color:"bg-sky-400"},{key:"INFO",color:"bg-slate-400"}].map(({key,color}) => {
+                                        {[{ key: "CRITICAL", color: "bg-rose-500" }, { key: "HIGH", color: "bg-orange-400" }, { key: "MEDIUM", color: "bg-amber-400" }, { key: "LOW", color: "bg-sky-400" }, { key: "INFO", color: "bg-slate-400" }].map(({ key, color }) => {
                                             const total = Number(summary.findings_count || 0);
                                             const count = Number(severityCounts[key] || 0);
-                                            return count > 0 && total > 0 ? <span key={key} className={`${color} animate-bar-grow`} style={{width:`${(count / total) * 100}%`,"--bar-width":`${(count / total) * 100}%`}} title={`${titleCase(key)}: ${count}`} /> : null;
+                                            return count > 0 && total > 0 ? <span key={key} className={`${color} animate-bar-grow`} style={{ width: `${(count / total) * 100}%`, "--bar-width": `${(count / total) * 100}%` }} title={`${titleCase(key)}: ${count}`} /> : null;
                                         })}
                                     </div>
                                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-                                        {[{key:"CRITICAL",dot:"bg-rose-500",tone:"text-rose-700",surface:"bg-rose-50"},{key:"HIGH",dot:"bg-orange-400",tone:"text-orange-700",surface:"bg-orange-50"},{key:"MEDIUM",dot:"bg-amber-400",tone:"text-amber-700",surface:"bg-amber-50"},{key:"LOW",dot:"bg-sky-400",tone:"text-sky-700",surface:"bg-sky-50"},{key:"INFO",dot:"bg-slate-400",tone:"text-slate-600",surface:"bg-slate-50"}].map(({key,dot,tone,surface}) => <div key={key} className={`flex items-center justify-between rounded-xl ${surface} px-3 py-2`}><span className="flex items-center gap-2 text-xs text-slate-600"><span className={`h-2 w-2 rounded-full ${dot}`} />{titleCase(key)}</span><span className={`text-sm font-bold tabular-nums ${tone}`}>{severityCounts[key] ?? 0}</span></div>)}
+                                        {[{ key: "CRITICAL", dot: "bg-rose-500", tone: "text-rose-700", surface: "bg-rose-50" }, { key: "HIGH", dot: "bg-orange-400", tone: "text-orange-700", surface: "bg-orange-50" }, { key: "MEDIUM", dot: "bg-amber-400", tone: "text-amber-700", surface: "bg-amber-50" }, { key: "LOW", dot: "bg-sky-400", tone: "text-sky-700", surface: "bg-sky-50" }, { key: "INFO", dot: "bg-slate-400", tone: "text-slate-600", surface: "bg-slate-50" }].map(({ key, dot, tone, surface }) => <div key={key} className={`flex items-center justify-between rounded-xl ${surface} px-3 py-2`}><span className="flex items-center gap-2 text-xs text-slate-600"><span className={`h-2 w-2 rounded-full ${dot}`} />{titleCase(key)}</span><span className={`text-sm font-bold tabular-nums ${tone}`}>{severityCounts[key] ?? 0}</span></div>)}
                                     </div>
                                 </div>
                                 {scanners.length > 0 ? <div className="space-y-2"><h4 className="text-sm font-semibold text-slate-800">Individual security checks</h4>{scanners.map((scanner, index) => <ScannerCard key={`${scanner.scanner || "scanner"}-${index}`} scanner={scanner} index={index} />)}</div> : <div className="rounded-xl border border-slate-200 bg-slate-50 p-4"><p className="text-sm font-semibold text-slate-700">No additional security checks were performed</p><p className="mt-1 text-sm leading-6 text-slate-500">{executionGate.reason ? titleCase(executionGate.reason) : "Additional checks may have been skipped based on the initial scan result."}</p></div>}

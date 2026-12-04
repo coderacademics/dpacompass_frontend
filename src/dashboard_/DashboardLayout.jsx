@@ -76,9 +76,6 @@ export default function DashboardLayout({ role, children }) {
             ? cloneElement(children, { auditMode })
             : children;
 
-    // Temporary debugging
-    console.log("Dashboard Layout Role:", normalizedRole);
-    console.log("Dashboard Layout Audit Mode:", auditMode);
 
     return (
         <div className="dashboard-theme dashboard-shell">

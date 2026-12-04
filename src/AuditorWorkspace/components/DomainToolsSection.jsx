@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -6,7 +7,9 @@ import {
     ArrowRight,
     LockKeyhole,
 } from "lucide-react";
+
 import DataBreachScannerPanel from "./DataBreachScannerPanel";
+import ConsentScannerPanel from "./ConsentScannerPanel";
 
 export default function DomainToolsSection({
     tools = [],
@@ -16,12 +19,17 @@ export default function DomainToolsSection({
     applicationUrl = "",
     startDataBreachScan,
     getDataBreachScanStatus,
+    startConsentScan,
+    getConsentScanStatus,
 }) {
     const navigate = useNavigate();
+
     const [breachScannerOpen, setBreachScannerOpen] = useState(false);
+    const [consentScannerOpen, setConsentScannerOpen] = useState(false);
 
     const resolvedPublicAuditId =
         publicAuditIdProp || audit?.public_audit_id || auditId;
+
     const resolvedApplicationUrl =
         applicationUrl || audit?.application_url || audit?.url || "";
 
@@ -34,18 +42,7 @@ export default function DomainToolsSection({
                 return;
             }
 
-            navigate(tool.route, {
-                state: {
-                    configuration: {
-                        public_audit_id: resolvedPublicAuditId,
-                        audit_id: audit?.audit_id,
-                        url: resolvedApplicationUrl,
-                        username: audit?.username || "",
-                        password: audit?.password || "",
-                        max_pages: audit?.max_pages || 20,
-                    },
-                },
-            });
+            setConsentScannerOpen((previous) => !previous);
             return;
         }
 
@@ -54,6 +51,7 @@ export default function DomainToolsSection({
                 console.error("Public Audit ID is missing:", audit);
                 return;
             }
+
             setBreachScannerOpen((previous) => !previous);
             return;
         }
@@ -74,10 +72,12 @@ export default function DomainToolsSection({
                 <div className="rounded-lg bg-blue-50 p-2 text-[#075EB5]">
                     <ShieldCheck size={19} />
                 </div>
+
                 <div>
                     <h4 className="text-sm font-semibold text-[#14213D]">
                         Available Compliance Tools
                     </h4>
+
                     <p className="mt-0.5 text-xs text-slate-500">
                         Run automated scans relevant to this domain.
                     </p>
@@ -94,7 +94,11 @@ export default function DomainToolsSection({
                         ? !resolvedPublicAuditId
                         : tool.requiresAuditId && !auditId;
 
-                    const isBreachTool = tool.id === "data_breach_scanner";
+                    const isBreachTool =
+                        tool.id === "data_breach_scanner";
+
+                    const isConsentTool =
+                        tool.id === "consent_scanner";
 
                     return (
                         <div key={tool.id} className="min-w-0">
@@ -103,10 +107,12 @@ export default function DomainToolsSection({
                                     <div className="shrink-0 rounded-lg bg-blue-100 p-2.5 text-[#075EB5]">
                                         <ScanSearch size={20} />
                                     </div>
+
                                     <div className="min-w-0">
                                         <h5 className="text-sm font-semibold text-slate-800">
                                             {tool.name}
                                         </h5>
+
                                         <p className="mt-1 text-xs leading-relaxed text-slate-500">
                                             {tool.description}
                                         </p>
@@ -135,7 +141,12 @@ export default function DomainToolsSection({
                                             ? "Close Scanner"
                                             : isBreachTool
                                                 ? "Open Scanner"
-                                                : "Run Scanner"}
+                                                : isConsentTool && consentScannerOpen
+                                                    ? "Close Scanner"
+                                                    : isConsentTool
+                                                        ? "Open Scanner"
+                                                        : "Run Scanner"}
+
                                         <ArrowRight size={14} />
                                     </button>
                                 </div>
@@ -147,7 +158,27 @@ export default function DomainToolsSection({
                                     applicationUrl={resolvedApplicationUrl}
                                     startScan={startDataBreachScan}
                                     getScanStatus={getDataBreachScanStatus}
-                                    onClose={() => setBreachScannerOpen(false)}
+                                    onClose={() =>
+                                        setBreachScannerOpen(false)
+                                    }
+                                />
+                            )}
+
+                            {isConsentTool && consentScannerOpen && (
+                                <ConsentScannerPanel
+                                    publicAuditId={resolvedPublicAuditId}
+                                    applicationUrl={resolvedApplicationUrl}
+                                    username={audit?.username || ""}
+                                    password={audit?.password || ""}
+                                    authenticationRequired={Boolean(
+                                        audit?.authentication_required ||
+                                        audit?.requires_authentication
+                                    )}
+                                    startScan={startConsentScan}
+                                    getScanStatus={getConsentScanStatus}
+                                    onClose={() =>
+                                        setConsentScannerOpen(false)
+                                    }
                                 />
                             )}
                         </div>

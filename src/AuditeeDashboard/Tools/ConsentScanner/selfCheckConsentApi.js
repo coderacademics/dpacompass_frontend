@@ -57,8 +57,6 @@ export async function startSelfCheckConsentScan({
     max_pages,
     mode,
 }) {
-    console.log("Mode :",mode);
-    console.log("URL", url);
     
     if (!url?.trim()) {
         throw new Error("Website URL is required.");
@@ -79,20 +77,20 @@ export async function startSelfCheckConsentScan({
         );
     }
 
-    const parsedMaxPages = Number(max_pages);
+    // const parsedMaxPages = Number(max_pages);
 
-    if (!Number.isInteger(parsedMaxPages) || parsedMaxPages < 1) {
-        throw new Error(
-            "Maximum pages must be a valid positive integer."
-        );
-    }
+    // if (!Number.isInteger(parsedMaxPages) || parsedMaxPages < 1) {
+    //     throw new Error(
+    //         "Maximum pages must be a valid positive integer."
+    //     );
+    // }
 
     const payload = {
         url: url.trim(),
         crawl_mode: mode,
         dpacompass_username: dpacompass_username.trim(),
         public_audit_id: public_audit_id.trim(),
-        max_pages: parsedMaxPages,
+        // max_pages: parsedMaxPages,
 
         ...(authentication_required && {
             authentication_required: true,

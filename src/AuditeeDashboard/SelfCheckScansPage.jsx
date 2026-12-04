@@ -28,6 +28,7 @@ import {
     FileText,
     Hourglass,
     MinusCircle,
+    ArrowLeft
 } from "lucide-react";
 
 import { getDpacompassAudits, getConsentScanStatus } from "./Tools/ConsentScanner/selfCheckConsentApi";
@@ -327,8 +328,8 @@ const ToolStatusRow = ({ tool, onToggleLive, onViewResult, liveExpanded }) => {
                         onClick={onToggleLive}
                         aria-expanded={liveExpanded}
                         className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${liveExpanded
-                                ? "border-blue-600 bg-blue-600 text-white"
-                                : "border-blue-200 bg-white text-blue-700 hover:bg-blue-50"
+                            ? "border-blue-600 bg-blue-600 text-white"
+                            : "border-blue-200 bg-white text-blue-700 hover:bg-blue-50"
                             }`}
                     >
                         <Activity size={14} />
@@ -1190,37 +1191,52 @@ export default function SelfCheckScansPage() {
     */
 
     const handleViewResult = (scan, selectedTool) => {
-        if (!selectedTool || normalizeStatus(selectedTool.status) !== "completed") {
+        if (
+            !selectedTool ||
+            normalizeStatus(selectedTool.status) !== "completed"
+        ) {
             return;
         }
 
-        // Include only completed scanners in the result page.
-        const completedTools = scan.tools.filter(
-            (tool) => normalizeStatus(tool.status) === "completed"
-        );
-
-        const showConsent = completedTools.some(
-            (tool) => tool.tool === "consent_management"
-        );
-
-        const showDataBreach = completedTools.some(
-            (tool) => tool.tool === "data_breach"
-        );
+        const publicAuditId = encodeURIComponent(scan.public_audit_id);
 
         const navigationState = {
             public_audit_id: scan.public_audit_id,
             publicAuditId: scan.public_audit_id,
             url: scan.url,
-            scanners: completedTools,
-            showConsent,
-            showDataBreach,
+            scanners: [selectedTool],
         };
 
-        // All completed assessments use the same dynamic result page.
-        navigate(
-            `/user/self-check/results/${encodeURIComponent(scan.public_audit_id)}`,
-            { state: navigationState }
-        );
+        // Consent Management Scanner result
+        if (selectedTool.tool === "consent_management") {
+            navigate(
+                `/user/self-check/results/${encodeURIComponent(scan.public_audit_id)}`,
+                {
+                    state: {
+                        ...navigationState,
+                        showConsent: true,
+                        showDataBreach: false,
+                    },
+                }
+            );
+
+            return;
+        }
+
+        // PII-in-Transit Scanner result
+        if (selectedTool.tool === "data_breach") {
+            navigate(
+                `/user/self-check/breach-scans/${encodeURIComponent(scan.public_audit_id)}/result`,
+                {
+                    state: {
+                        ...navigationState,
+                        showConsent: false,
+                        showDataBreach: true,
+                    },
+                }
+            );
+            return;
+        }
     };
 
     /*

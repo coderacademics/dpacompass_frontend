@@ -3,7 +3,6 @@ import { FiLoader, FiEdit } from "react-icons/fi";
 import { fetchWithAuth } from "../utilities/fetchWithAuth";
 
 const EditEvidence = ({ evidence, onClose, onSuccess }) => {
-
     const [loading, setLoading] = useState(false);
     const [type, setType] = useState("manual");
 
@@ -13,10 +12,9 @@ const EditEvidence = ({ evidence, onClose, onSuccess }) => {
         collection_type: "manual",
         data_provider: "auditee",
         field_type: "",
-        is_active: true
+        is_active: true,
     });
 
-    // ✅ Initialize
     useEffect(() => {
         if (evidence) {
             setForm(evidence);
@@ -30,7 +28,7 @@ const EditEvidence = ({ evidence, onClose, onSuccess }) => {
     }, [evidence]);
 
     const handleUpdate = async () => {
-        if (!evidence) return;
+        if (!evidence || loading) return;
 
         setLoading(true);
 
@@ -40,7 +38,7 @@ const EditEvidence = ({ evidence, onClose, onSuccess }) => {
                 type === "automatic"
                     ? "scanner_result"
                     : form.field_type,
-            scanner: null // ✅ always null
+            scanner: null,
         };
 
         try {
@@ -63,116 +61,190 @@ const EditEvidence = ({ evidence, onClose, onSuccess }) => {
             onClose();
         } catch (err) {
             console.error(err);
+        } finally {
+            setLoading(false);
         }
-
-        setLoading(false);
     };
 
     if (!evidence) return null;
 
     return (
-        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 animate-fadeIn">
+        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center z-50 animate-fadeIn p-4">
 
-            <div className="bg-[#0f172a] border border-gray-700 rounded-xl w-115 p-6 shadow-xl animate-scaleIn text-white">
+            <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-md p-6 shadow-2xl animate-scaleIn text-slate-800">
 
                 {/* HEADER */}
-                <div className="flex flex-col items-center text-center mb-5">
-                    <div className="bg-violet-500/20 text-violet-400 p-3 rounded-full mb-3">
+                <div className="flex flex-col items-center text-center mb-6">
+                    <div className="bg-violet-100 text-violet-600 p-3 rounded-full mb-3">
                         <FiEdit size={22} />
                     </div>
 
-                    <h3 className="text-lg font-semibold">
+                    <h3 className="text-xl font-semibold text-slate-800">
                         Edit Evidence
                     </h3>
 
-                    <p className="text-gray-400 text-sm">
+                    <p className="text-slate-500 text-sm mt-1">
                         Update evidence configuration
                     </p>
                 </div>
 
                 {/* FORM */}
-                <div className="space-y-3 text-sm">
+                <div className="space-y-4 text-sm">
 
                     {/* NAME */}
-                    <input
-                        className="w-full p-2 bg-[#1e293b] border border-gray-600 rounded-lg outline-none focus:border-violet-500"
-                        value={form.name}
-                        onChange={(e) =>
-                            setForm({ ...form, name: e.target.value })
-                        }
-                    />
-
-                    {/* DESCRIPTION */}
-                    <textarea
-                        className="w-full p-2 bg-[#1e293b] border border-gray-600 rounded-lg outline-none focus:border-violet-500"
-                        value={form.description || ""}
-                        onChange={(e) =>
-                            setForm({
-                                ...form,
-                                description: e.target.value
-                            })
-                        }
-                    />
-
-                    {/* RADIO */}
-                    <div className="flex gap-4 mt-2">
-                        <label className="flex items-center gap-2 cursor-pointer">
-                            <input
-                                type="radio"
-                                checked={type === "manual"}
-                                onChange={() => setType("manual")}
-                            />
-                            Manual
+                    <div>
+                        <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                            Evidence Name
                         </label>
 
-                        <label className="flex items-center gap-2 cursor-pointer">
-                            <input
-                                type="radio"
-                                checked={type === "automatic"}
-                                onChange={() => setType("automatic")}
-                            />
-                            Automatic
-                        </label>
-                    </div>
-
-                    {/* CONDITIONAL */}
-                    {type === "manual" && (
-                        <select
-                            className="w-full p-2 bg-[#1e293b] border border-gray-600 rounded-lg outline-none"
-                            value={form.field_type}
+                        <input
+                            type="text"
+                            className="w-full p-3 bg-slate-50 border border-slate-200 rounded-lg outline-none text-slate-800 placeholder:text-slate-400 focus:bg-white focus:border-violet-500 focus:ring-2 focus:ring-violet-100 transition"
+                            value={form.name}
                             onChange={(e) =>
                                 setForm({
                                     ...form,
-                                    field_type: e.target.value
+                                    name: e.target.value,
                                 })
                             }
-                        >
-                            <option value="text">Text</option>
-                            <option value="boolean">Boolean</option>
-                            <option value="textarea">Textarea</option>
-                            <option value="file">File</option>
-                            <option value="number">Number</option>
-                        </select>
+                            placeholder="Enter evidence name"
+                        />
+                    </div>
+
+                    {/* DESCRIPTION */}
+                    <div>
+                        <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                            Description
+                        </label>
+
+                        <textarea
+                            rows={3}
+                            className="w-full p-3 bg-slate-50 border border-slate-200 rounded-lg outline-none text-slate-800 placeholder:text-slate-400 focus:bg-white focus:border-violet-500 focus:ring-2 focus:ring-violet-100 transition resize-none"
+                            value={form.description || ""}
+                            onChange={(e) =>
+                                setForm({
+                                    ...form,
+                                    description: e.target.value,
+                                })
+                            }
+                            placeholder="Describe this evidence"
+                        />
+                    </div>
+
+                    {/* COLLECTION TYPE */}
+                    <div>
+                        <label className="block text-sm font-medium text-slate-700 mb-2">
+                            Evidence Collection Type
+                        </label>
+
+                        <div className="grid grid-cols-2 gap-3">
+
+                            {/* MANUAL */}
+                            <label
+                                className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition ${
+                                    type === "manual"
+                                        ? "border-violet-300 bg-violet-50 ring-2 ring-violet-100"
+                                        : "border-slate-200 bg-white hover:bg-slate-50"
+                                }`}
+                            >
+                                <input
+                                    type="radio"
+                                    name="evidenceType"
+                                    checked={type === "manual"}
+                                    onChange={() => setType("manual")}
+                                    className="accent-violet-600"
+                                />
+
+                                <div>
+                                    <p className="font-medium text-slate-800">
+                                        Manual
+                                    </p>
+                                    <p className="text-xs text-slate-500">
+                                        User submitted
+                                    </p>
+                                </div>
+                            </label>
+
+                            {/* AUTOMATIC */}
+                            <label
+                                className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition ${
+                                    type === "automatic"
+                                        ? "border-violet-300 bg-violet-50 ring-2 ring-violet-100"
+                                        : "border-slate-200 bg-white hover:bg-slate-50"
+                                }`}
+                            >
+                                <input
+                                    type="radio"
+                                    name="evidenceType"
+                                    checked={type === "automatic"}
+                                    onChange={() => setType("automatic")}
+                                    className="accent-violet-600"
+                                />
+
+                                <div>
+                                    <p className="font-medium text-slate-800">
+                                        Automatic
+                                    </p>
+                                    <p className="text-xs text-slate-500">
+                                        Scanner generated
+                                    </p>
+                                </div>
+                            </label>
+
+                        </div>
+                    </div>
+
+                    {/* FIELD TYPE */}
+                    {type === "manual" && (
+                        <div>
+                            <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                                Field Type
+                            </label>
+
+                            <select
+                                className="w-full p-3 bg-slate-50 border border-slate-200 rounded-lg outline-none text-slate-800 focus:bg-white focus:border-violet-500 focus:ring-2 focus:ring-violet-100 transition"
+                                value={form.field_type}
+                                onChange={(e) =>
+                                    setForm({
+                                        ...form,
+                                        field_type: e.target.value,
+                                    })
+                                }
+                            >
+                                <option value="text">Text</option>
+                                <option value="boolean">Boolean</option>
+                                <option value="textarea">Textarea</option>
+                                <option value="file">File</option>
+                                <option value="number">Number</option>
+                            </select>
+                        </div>
                     )}
 
                 </div>
 
                 {/* ACTIONS */}
-                <div className="flex justify-center gap-3 mt-6">
+                <div className="flex justify-end gap-3 mt-7 pt-5 border-t border-slate-100">
 
                     <button
+                        type="button"
                         onClick={onClose}
-                        className="px-4 py-1.5 rounded-lg border border-gray-600 text-gray-300 hover:bg-gray-700 transition"
+                        disabled={loading}
+                        className="px-5 py-2.5 rounded-lg border border-slate-200 text-slate-600 font-medium hover:bg-slate-50 hover:text-slate-800 transition disabled:opacity-50"
                     >
                         Cancel
                     </button>
 
                     <button
+                        type="button"
                         onClick={handleUpdate}
-                        className="px-4 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white flex items-center gap-2"
+                        disabled={loading}
+                        className="px-5 py-2.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white font-medium flex items-center gap-2 shadow-sm shadow-violet-200 transition disabled:opacity-70 disabled:cursor-not-allowed"
                     >
-                        {loading && <FiLoader className="animate-spin" />}
-                        Update
+                        {loading && (
+                            <FiLoader className="animate-spin" size={16} />
+                        )}
+
+                        {loading ? "Updating..." : "Update Evidence"}
                     </button>
 
                 </div>

@@ -58,8 +58,10 @@ export const sidebarConfig = {
             children: [
                 { label: "Create Domain", path: "/domain/create" },
                 { label: "View Domains", path: "/domain/view" },
-                { label: "Create Evidence", path: "/evidence/create" },
-                { label: "View Evidence", path: "/evidence/view/all" },
+                // { label: "Create Evidence", path: "/evidence/create" },
+                // { label: "View Evidence", path: "/evidence/view/all" },
+                { label: "Add/Manage Automation Tools", path: '/admin/tools/' },
+                { label: "Add/Manage Sub-checks", path: '/admin/subchecks/' },
                 { label: "Create Checklist", path: "/admin/createChecklist" },
                 { label: "Manage Checklists", path: "/admin/viewChecklist" },
                 { label: "Bulk Checklist Upload", path: "/admin/checklist/bulkupload/" },
@@ -178,9 +180,9 @@ export const sidebarConfig = {
             //     ],
             // },
             {
-                label:"View Scans and Reports",
+                label: "View Scans and Reports",
                 icon: FiBookOpen,
-                path:"/user/self-check/results"
+                path: "/user/self-check/results"
             },
             {
                 label: "Learn DPDP",

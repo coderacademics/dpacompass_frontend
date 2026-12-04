@@ -62,21 +62,22 @@ export const normalizeEvidence = (evidence) => {
 // Existing saved data must never be discarded.
 export const getChecklistResponse = (item) => ({
     status: item.status || "",
-    comments: item.comment || "",
-    existingEvidence: normalizeEvidence(item.evidence),
+    comments: item.comment || item.comments || "",
+    existingEvidence: normalizeEvidence(
+        item.evidence ?? item.existingEvidence
+    ),
     newEvidence: [],
 });
 
 
 // Validate uploaded files.
 export const validateEvidenceFiles = (files) => {
-
     const validFiles = [];
     const errors = [];
 
-    files.forEach(file => {
-
-        const extension = "." + file.name.split(".").pop().toLowerCase();
+    files.forEach((file) => {
+        const extension =
+            "." + file.name.split(".").pop().toLowerCase();
 
         if (!ALLOWED_EVIDENCE_EXTENSIONS.includes(extension)) {
             errors.push(`${file.name}: Unsupported file format.`);
@@ -99,16 +100,30 @@ export const validateEvidenceFiles = (files) => {
 
 
 // Calculate checklist progress.
+// A checklist item without subchecks counts as one response.
+// A checklist item with subchecks counts each subcheck separately.
 export const calculateProgress = (domains, responses) => {
-
-    const items = domains.flatMap(
-        domain => domain.checklists || []
+    const checklistItems = (domains || []).flatMap(
+        (domain) => domain.checklists || []
     );
 
-    const total = items.length;
+    const responseKeys = checklistItems.flatMap((item) => {
+        const subChecks = Array.isArray(item.sub_checks)
+            ? item.sub_checks
+            : [];
 
-    const completed = items.filter(
-        item => responses[item.checklist_id]?.status
+        return subChecks.length
+            ? subChecks.map(
+                (subCheck) =>
+                    `${item.checklist_id}__subcheck__${subCheck.subcheck_id ?? subCheck.id}`
+            )
+            : [String(item.checklist_id)];
+    });
+
+    const total = responseKeys.length;
+
+    const completed = responseKeys.filter(
+        (key) => Boolean(responses?.[key]?.status)
     ).length;
 
     return {

@@ -1,41 +1,73 @@
 
 import { useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
 import {
     ShieldAlert,
     LockKeyhole,
-    ArrowRight,
     ShieldCheck,
 } from "lucide-react";
+
+import { ROLES } from './roles';
 
 const ProtectedRoute = ({ children, allowedRoles = [] }) => {
     const navigate = useNavigate();
 
+    // ---------------- AUTHENTICATION ----------------
     const token = localStorage.getItem("access");
-    const user = JSON.parse(localStorage.getItem("user"));
+    const isAuthenticated = Boolean(token);
+
+    // ---------------- USER DATA ----------------
+    let user = null;
+
+    try {
+        user = JSON.parse(localStorage.getItem("user") || "null");
+    } catch (error) {
+        console.error("Invalid user data in localStorage:", error);
+    }
+
+    // ---------------- ROLE CHECK ----------------
+    const userRole = Number(user?.role);
+
+    const normalizedAllowedRoles = allowedRoles.map(Number);
 
     const isUnauthorized =
-        allowedRoles.length > 0 && !allowedRoles.includes(user?.role);
+        !isAuthenticated ||
+        !user ||
+        (
+            normalizedAllowedRoles.length > 0 &&
+            !normalizedAllowedRoles.includes(userRole)
+        );
 
+    // ---------------- REDIRECT ----------------
     useEffect(() => {
-        if (isUnauthorized) {
-            const timer = setTimeout(() => {
-                navigate("/signin");
-            }, 3000);
-
-            return () => clearTimeout(timer);
+        if (!isAuthenticated || !isUnauthorized) {
+            return;
         }
-    }, [isUnauthorized, navigate]);
 
+        const timer = setTimeout(() => {
+            navigate("/signin", { replace: true });
+        }, 3000);
+
+        return () => clearTimeout(timer);
+    }, [isAuthenticated, isUnauthorized, navigate]);
+
+    // ---------------- UNAUTHENTICATED ----------------
+    if (!isAuthenticated) {
+        return <Navigate to="/signin" replace />;
+    }
+
+    // ---------------- UNAUTHORIZED UI ----------------
     if (isUnauthorized) {
         return (
             <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#F4F7FB] px-4 py-10">
 
                 {/* BACKGROUND DECORATIONS */}
                 <div className="pointer-events-none absolute -left-32 -top-32 h-96 w-96 rounded-full bg-blue-200/30 blur-3xl" />
+
                 <div className="pointer-events-none absolute -bottom-40 -right-32 h-[30rem] w-[30rem] rounded-full bg-indigo-200/30 blur-3xl" />
 
-                <div className="pointer-events-none absolute inset-0 opacity-[0.25]"
+                <div
+                    className="pointer-events-none absolute inset-0 opacity-[0.25]"
                     style={{
                         backgroundImage:
                             "radial-gradient(#94A3B8 0.8px, transparent 0.8px)",
@@ -47,7 +79,8 @@ const ProtectedRoute = ({ children, allowedRoles = [] }) => {
                 <div
                     className="relative z-10 w-full max-w-lg overflow-hidden rounded-3xl border border-white bg-white/90 shadow-[0_25px_80px_-20px_rgba(30,64,175,0.18)] backdrop-blur-xl"
                     style={{
-                        animation: "accessCardEnter 650ms cubic-bezier(.2,.8,.2,1) both",
+                        animation:
+                            "accessCardEnter 650ms cubic-bezier(.2,.8,.2,1) both",
                     }}
                 >
 
@@ -63,9 +96,11 @@ const ProtectedRoute = ({ children, allowedRoles = [] }) => {
 
                             <div className="absolute inset-3 rounded-full border border-blue-200/70" />
 
-                            <div className="relative flex h-24 w-24 items-center justify-center rounded-[2rem] bg-gradient-to-br from-blue-600 to-indigo-700 text-white shadow-xl shadow-blue-300/50"
+                            <div
+                                className="relative flex h-24 w-24 items-center justify-center rounded-[2rem] bg-gradient-to-br from-blue-600 to-indigo-700 text-white shadow-xl shadow-blue-300/50"
                                 style={{
-                                    animation: "shieldFloat 3s ease-in-out infinite",
+                                    animation:
+                                        "shieldFloat 3s ease-in-out infinite",
                                 }}
                             >
                                 <ShieldAlert size={46} strokeWidth={1.5} />
@@ -78,12 +113,14 @@ const ProtectedRoute = ({ children, allowedRoles = [] }) => {
 
                             {/* DECORATIVE DOTS */}
                             <span className="absolute -right-3 top-5 h-3 w-3 rounded-full bg-sky-400" />
+
                             <span className="absolute -left-2 bottom-7 h-2.5 w-2.5 rounded-full bg-indigo-400" />
                         </div>
 
                         {/* STATUS LABEL */}
                         <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-red-100 bg-red-50 px-3.5 py-1.5">
                             <span className="h-2 w-2 rounded-full bg-red-500" />
+
                             <span className="text-[11px] font-bold uppercase tracking-[0.15em] text-red-600">
                                 Restricted Access
                             </span>
@@ -103,6 +140,7 @@ const ProtectedRoute = ({ children, allowedRoles = [] }) => {
                         {/* INFORMATION PANEL */}
                         <div className="mt-7 rounded-2xl border border-blue-100 bg-gradient-to-br from-blue-50/80 to-indigo-50/60 p-4 text-left">
                             <div className="flex items-start gap-3">
+
                                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-[#075EB5] shadow-sm">
                                     <ShieldCheck size={21} />
                                 </div>
@@ -111,6 +149,7 @@ const ProtectedRoute = ({ children, allowedRoles = [] }) => {
                                     <p className="text-sm font-semibold text-[#173B70]">
                                         Security protection active
                                     </p>
+
                                     <p className="mt-1 text-xs leading-5 text-slate-500">
                                         This resource is restricted to
                                         authorized user roles.
@@ -122,6 +161,7 @@ const ProtectedRoute = ({ children, allowedRoles = [] }) => {
                         {/* REDIRECT PROGRESS */}
                         <div className="mt-8">
                             <div className="mb-3 flex items-center justify-between">
+
                                 <span className="text-xs font-medium text-slate-500">
                                     Redirecting to sign in
                                 </span>
@@ -135,7 +175,8 @@ const ProtectedRoute = ({ children, allowedRoles = [] }) => {
                                 <div
                                     className="h-full rounded-full bg-gradient-to-r from-blue-600 to-indigo-500"
                                     style={{
-                                        animation: "redirectProgress 3s linear forwards",
+                                        animation:
+                                            "redirectProgress 3s linear forwards",
                                     }}
                                 />
                             </div>
@@ -143,10 +184,13 @@ const ProtectedRoute = ({ children, allowedRoles = [] }) => {
 
                         {/* FOOTER */}
                         <div className="mt-8 flex items-center justify-center gap-2 border-t border-slate-100 pt-5">
+
                             <span className="text-xs font-bold tracking-wide text-[#075EB5]">
                                 DPACOMPASS
                             </span>
+
                             <span className="text-slate-300">|</span>
+
                             <span className="text-xs text-slate-400">
                                 Data Privacy · Security · Compliance
                             </span>
@@ -178,8 +222,12 @@ const ProtectedRoute = ({ children, allowedRoles = [] }) => {
                         }
 
                         @keyframes redirectProgress {
-                            from { width: 0%; }
-                            to { width: 100%; }
+                            from {
+                                width: 0%;
+                            }
+                            to {
+                                width: 100%;
+                            }
                         }
                     `}
                 </style>
@@ -187,6 +235,7 @@ const ProtectedRoute = ({ children, allowedRoles = [] }) => {
         );
     }
 
+    // ---------------- AUTHORIZED ----------------
     return children;
 };
 

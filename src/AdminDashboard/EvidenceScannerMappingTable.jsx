@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { fetchWithAuth } from "../utilities/fetchWithAuth";
 import { toast } from "react-toastify";
 
-const EvidenceScannerMapping = () => {
+const EvidenceScannerMappingTable = () => {
   const navigate = useNavigate();
 
   const [mappings, setMappings] = useState([]);
@@ -106,4 +106,4 @@ const EvidenceScannerMapping = () => {
   );
 };
 
-export default EvidenceScannerMapping;
+export default EvidenceScannerMappingTable;

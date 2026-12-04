@@ -3,7 +3,7 @@ import './App.css'
 
 import Signup from './login/Signup'
 import Signin from './login/Signin'
-
+import { ROLES } from "./utilities/roles";
 import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
 
 import AuditeeDashboard from './dashboard_old/AuditeeDashboard';
@@ -118,6 +118,7 @@ import SelfCheckScansPage from './AuditeeDashboard/SelfCheckScansPage';
 // ----------------------------------------- TEST ---------------------------------------- 
 import ConsentScanStepResults from './AuditeeDashboard/StaticPage/ConsentScanStepResults';
 import ConsolidatedSelfCheckReport from './AuditeeDashboard/ConsolidatedSelfCheckReport';
+import AdminRoutes from './routes/AdminRoutes';
 
 
 
@@ -126,11 +127,27 @@ import ConsolidatedSelfCheckReport from './AuditeeDashboard/ConsolidatedSelfChec
 
 /* ------------------ ROLE BASED REDIRECT ------------------ */
 const getDashboardRoute = () => {
-  const user = JSON.parse(localStorage.getItem('user'));
+  let user = null;
 
-  if (user.role === 1) return "/admindashboard";
-  if (user.role === 2) return "/auditdashboard";
-  if (user.role === 3) return "/devdashboard";
+  try {
+    user = JSON.parse(localStorage.getItem("user") || "null");
+  } catch (error) {
+    console.error("Invalid user data:", error);
+  }
+
+  const role = Number(user?.role);
+
+  if (role === ROLES.ADMIN) {
+    return "/admindashboard";
+  }
+
+  if (role === ROLES.AUDITOR) {
+    return "/auditdashboard";
+  }
+
+  if (role === ROLES.AUDITEE) {
+    return "/devdashboard";
+  }
 
   return "/signin";
 };
@@ -215,7 +232,7 @@ function App() {
           <Route
             path="/profile"
             element={
-              <ProtectedRoute allowedRoles={[1, 2, 3]}>
+              <ProtectedRoute allowedRoles={[ROLES.ADMIN, ROLES.AUDITOR, ROLES.AUDITEE]}>
                 <ProfilePage />
               </ProtectedRoute>
             }
@@ -223,193 +240,7 @@ function App() {
 
           {/* ---------------- ADMIN ---------------- */}
 
-          <Route
-            path="/admin/data-breach-scanner/keywords"
-            element={
-              <ProtectedRoute allowedRoles={[1]}>
-                <KeywordManagement />
-              </ProtectedRoute>
-            }
-          />
-
-          <Route
-            path="/admin/reports"
-            element={
-              <ProtectedRoute allowedRoles={[1]}>
-                <AdminReports />
-              </ProtectedRoute>
-            }
-          />
-
-          <Route
-            path='/admin/checklist/bulkupload/'
-            element={
-              <ProtectedRoute allowedRoles={[1]}>
-                <BulkUpload />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path='/admin/audits/resassign/'
-            element={
-              <ProtectedRoute allowedRoles={[1]}>
-                <ReassignAudits />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path='/evidence/map'
-            element={
-              <ProtectedRoute allowedRoles={[1]}>
-                <EvidenceScannerMapping />
-              </ProtectedRoute>
-            }
-          />
-
-          <Route
-            path='/evidence/map/table'
-            element={
-              <ProtectedRoute allowedRoles={[1]}>
-                <EvidenceScannerMappingTable />
-              </ProtectedRoute>
-            }
-          />
-
-          <Route
-            path="/evidence/view/all"
-            element={
-              <ProtectedRoute allowedRoles={[1]}>
-                <EvidenceTable />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/evidence/create"
-            element={
-              <ProtectedRoute allowedRoles={[1]}>
-                <CreateEvidence />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/domain/view"
-            element={
-              <ProtectedRoute allowedRoles={[1]}>
-                <DomainTable />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/domain/create"
-            element={
-              <ProtectedRoute allowedRoles={[1]}>
-                <CreateDomain />
-              </ProtectedRoute>
-            }
-          />
-
-          <Route
-            path="/domain/edit"
-            element={
-              <ProtectedRoute allowedRoles={[1]}>
-                <EditDomain />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/admindashboard"
-            element={
-              <ProtectedRoute allowedRoles={[1]}>
-                <AdminDashboard />
-              </ProtectedRoute>
-            }
-          />
-
-          <Route
-            path="/admin/verify/users"
-            element={
-              <ProtectedRoute allowedRoles={[1]}>
-                <UserVerification />
-              </ProtectedRoute>
-            }
-          />
-
-          <Route
-            path="/admin/pendingaudits"
-            element={
-              <ProtectedRoute allowedRoles={[1]}>
-                <PendingAudits />
-              </ProtectedRoute>
-            }
-          />
-
-          <Route
-            path="/admin/rejectedaudits"
-            element={
-              <ProtectedRoute allowedRoles={[1]}>
-                <RejectedAudits />
-              </ProtectedRoute>
-            }
-          />
-
-          <Route
-            path="/admin/ongoingaudits"
-            element={
-              <ProtectedRoute allowedRoles={[1]}>
-                <AssignedAuditView />
-              </ProtectedRoute>
-            }
-          />
-
-          <Route
-            path="/admin/assignaudits"
-            element={
-              <ProtectedRoute allowedRoles={[1]}>
-                <AuditAssignment />
-              </ProtectedRoute>
-            }
-          />
-
-          {/* <Route
-            path="/admin/createChecklist"
-            element={
-              <ProtectedRoute allowedRoles={[1]}>
-                <ChecklistModule />
-              </ProtectedRoute>
-            }
-          />*/}
-          <Route
-            path="/admin/createChecklist"
-            element={
-              <ProtectedRoute allowedRoles={[1]}>
-                <CreateChecklistModule />
-              </ProtectedRoute>
-            } />
-          <Route
-            path="/admin/viewChecklist"
-            element={
-              <ProtectedRoute allowedRoles={[1]}>
-                <ViewChecklist />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/admin/viewChecklist/:id"
-            element={
-              <ProtectedRoute allowedRoles={[1]}>
-                <ViewChecklistDetail />
-              </ProtectedRoute>
-            }
-          />
-
-          <Route
-            path="/admin/editChecklist/:id"
-            element={
-              <ProtectedRoute allowedRoles={[1]}>
-                <EditChecklistModule />
-              </ProtectedRoute>
-            }
-          />
+         <Route path="/*" element={<AdminRoutes />} />
 
 
           {/* ---------------- auditee ---------------- */}
@@ -418,7 +249,7 @@ function App() {
           <Route
             path="/application/pending"
             element={
-              <ProtectedRoute allowedRoles={[3]}>
+              <ProtectedRoute allowedRoles={[ROLES.AUDITEE]}>
                 <PendingApplications />
               </ProtectedRoute>
             }
@@ -427,7 +258,7 @@ function App() {
           <Route
             path="/application/inprogress"
             element={
-              <ProtectedRoute allowedRoles={[3]}>
+              <ProtectedRoute allowedRoles={[ROLES.AUDITEE]}>
                 <OnProgressAudits />
               </ProtectedRoute>
             }
@@ -436,7 +267,7 @@ function App() {
           <Route
             path="/application/published-reports"
             element={
-              <ProtectedRoute allowedRoles={[3]}>
+              <ProtectedRoute allowedRoles={[ROLES.AUDITEE]}>
                 <AuditeePublishedReports />
               </ProtectedRoute>
             }
@@ -444,7 +275,7 @@ function App() {
           <Route
             path="/user/self-check/breach-scans/:publicAuditId/result"
             element={
-              <ProtectedRoute allowedRoles={[3]}>
+              <ProtectedRoute allowedRoles={[ROLES.AUDITEE]}>
                 <SelfCheckDataBreachResult />
               </ProtectedRoute>
             }
@@ -453,7 +284,7 @@ function App() {
           <Route
             path="/user/self-check/breach-scans"
             element={
-              <ProtectedRoute allowedRoles={[3]}>
+              <ProtectedRoute allowedRoles={[ROLES.AUDITEE]}>
                 <SelfCheckDataBreachScans />
               </ProtectedRoute>
             }
@@ -462,33 +293,37 @@ function App() {
           {/* <Route
             path="/user/self-check/scans/:publicAuditId/results"
             element={
-              <ProtectedRoute allowedRoles={[3]}>
+              <ProtectedRoute allowedRoles={[ROLES.AUDITEE]}>
                 <SelfCheckScanResult />
               </ProtectedRoute>
             }
           /> */}
           <Route
             path="/user/self-check/scans/:publicAuditId/consent-results"
-            element={<SelfCheckConsentScanResult />}
+            element={
+              <ProtectedRoute allowedRoles={[ROLES.AUDITEE, ROLES.AUDITOR]}>
+                <SelfCheckConsentScanResult />
+              </ProtectedRoute>
+            }
           />
 
           <Route
             path="/user/self-check/results/:publicAuditId"
             element={<ConsolidatedSelfCheckReport />}
           />
-          <Route
+          {/* <Route
             path="/user/self-check/scans/:publicAuditId/results"
             element={
-              <ProtectedRoute allowedRoles={[3]}>
+              <ProtectedRoute allowedRoles={[ROLES.AUDITEE]}>
                 <ConsentAutoAudit />
               </ProtectedRoute>
             }
-          />
+          /> */}
 
           <Route
             path="/user/self-check/consent-scanner"
             element={
-              <ProtectedRoute allowedRoles={[3]}>
+              <ProtectedRoute allowedRoles={[ROLES.AUDITEE]}>
                 <SelfCheckConsentScanner />
               </ProtectedRoute>
             }
@@ -497,7 +332,7 @@ function App() {
           <Route
             path="/user/self-check/data-breach-scanner"
             element={
-              <ProtectedRoute allowedRoles={[3]}>
+              <ProtectedRoute allowedRoles={[ROLES.AUDITEE]}>
                 <SelfCheckDataBreachScanner />
               </ProtectedRoute>
             }
@@ -506,25 +341,25 @@ function App() {
           <Route
             path="/user/self-check/scans"
             element={
-              <ProtectedRoute allowedRoles={[3]}>
+              <ProtectedRoute allowedRoles={[ROLES.AUDITEE]}>
                 <ConsentScans />
               </ProtectedRoute>
             }
           />
           <Route path="/learndpdp" element={
-            <ProtectedRoute allowedRoles={[2, 3]}>
+            <ProtectedRoute allowedRoles={[ROLES.AUDITOR, ROLES.AUDITEE]}>
               <LearnDPDP />
             </ProtectedRoute>
           } />
           <Route path="/payment" element={
-            <ProtectedRoute allowedRoles={[3]}>
+            <ProtectedRoute allowedRoles={[ROLES.AUDITEE]}>
               <PaymentWrapper />
             </ProtectedRoute>
           } />
           <Route
             path="/devdashboard"
             element={
-              <ProtectedRoute allowedRoles={[3]}>
+              <ProtectedRoute allowedRoles={[ROLES.AUDITEE]}>
                 <AuditeeDashboard />
               </ProtectedRoute>
             }
@@ -533,7 +368,7 @@ function App() {
           <Route
             path='/user/register'
             element={
-              <ProtectedRoute allowedRoles={[3]}>
+              <ProtectedRoute allowedRoles={[ROLES.AUDITEE]}>
                 <RegisterApplication />
               </ProtectedRoute>
             }
@@ -542,7 +377,7 @@ function App() {
           <Route
             path='/user/rejectedaudits'
             element={
-              <ProtectedRoute allowedRoles={[3]}>
+              <ProtectedRoute allowedRoles={[ROLES.AUDITEE]}>
                 <RejectedApplications />
               </ProtectedRoute>
             }
@@ -551,7 +386,7 @@ function App() {
           <Route
             path='/user/approvedaudits'
             element={
-              <ProtectedRoute allowedRoles={[3]}>
+              <ProtectedRoute allowedRoles={[ROLES.AUDITEE]}>
                 <ApprovedApplications />
               </ProtectedRoute>
             }
@@ -560,7 +395,7 @@ function App() {
           <Route
             path='/user/editapplication/:id'
             element={
-              <ProtectedRoute allowedRoles={[3]}>
+              <ProtectedRoute allowedRoles={[ROLES.AUDITEE]}>
                 <EditApplication />
               </ProtectedRoute>
             }
@@ -569,7 +404,7 @@ function App() {
           <Route
             path="/user/self-check/results"
             element={
-              <ProtectedRoute allowedRoles={[3]}>
+              <ProtectedRoute allowedRoles={[ROLES.AUDITEE]}>
                 <SelfCheckScansPage />
               </ProtectedRoute>
             }
@@ -578,7 +413,7 @@ function App() {
           <Route
             path="/consent-scan-results"
             element={
-              <ProtectedRoute allowedRoles={[3]}>
+              <ProtectedRoute allowedRoles={[ROLES.AUDITEE]}>
                 <ConsentScanStepResults />
               </ProtectedRoute>
             }
@@ -589,7 +424,7 @@ function App() {
           <Route
             path="/auditor-workspace/:publicAuditId"
             element={
-              <ProtectedRoute allowedRoles={[2]}>
+              <ProtectedRoute allowedRoles={[ROLES.AUDITOR]}>
                 <DashboardLayout role="auditor">
                   <AuditorChecklistPage />
                 </DashboardLayout>
@@ -600,7 +435,7 @@ function App() {
           <Route
             path="/auditor/acceptedAudits"
             element={
-              <ProtectedRoute allowedRoles={[2]}>
+              <ProtectedRoute allowedRoles={[ROLES.AUDITOR]}>
                 <DashboardLayout role="auditor">
                   <AcceptedAudits />
                 </DashboardLayout>
@@ -611,7 +446,7 @@ function App() {
           <Route
             path="/auditor/pendingAudits"
             element={
-              <ProtectedRoute allowedRoles={[2]}>
+              <ProtectedRoute allowedRoles={[ROLES.AUDITOR]}>
                 <DashboardLayout role="auditor">
                   <PendingAssignments />
                 </DashboardLayout>
@@ -622,7 +457,7 @@ function App() {
           <Route
             path="/auditor/completedaudits"
             element={
-              <ProtectedRoute allowedRoles={[2]}>
+              <ProtectedRoute allowedRoles={[ROLES.AUDITOR]}>
                 <DashboardLayout role="auditor">
                   <CompletedAudits />
                 </DashboardLayout>
@@ -633,7 +468,7 @@ function App() {
           <Route
             path="/auditor/completed-reports"
             element={
-              <ProtectedRoute allowedRoles={[2]}>
+              <ProtectedRoute allowedRoles={[ROLES.AUDITOR]}>
                 <CompletedReports />
               </ProtectedRoute>
             }
@@ -641,7 +476,7 @@ function App() {
           <Route
             path="/user/data-breach-scan/:publicAuditId/result"
             element={
-              <ProtectedRoute allowedRoles={[2]}>
+              <ProtectedRoute allowedRoles={[ROLES.AUDITOR]}>
                 <DataBreachScannerResult />
               </ProtectedRoute>
             }
@@ -650,16 +485,16 @@ function App() {
           <Route
             path="/data-breach-scan-config/:auditId"
             element={
-              <ProtectedRoute allowedRoles={[2]}>
+              <ProtectedRoute allowedRoles={[ROLES.AUDITOR]}>
                 <DataBreachScanConfig />
               </ProtectedRoute>
             }
           />
-{/* 
+          {/* 
           <Route
             path="/auditor-workspace/:publicAuditId"
             element={
-              <ProtectedRoute allowedRoles={[2]}>
+              <ProtectedRoute allowedRoles={[ROLES.AUDITOR]}>
                 <AuditorChecklistPage />
               </ProtectedRoute>
             }
@@ -668,7 +503,7 @@ function App() {
           <Route
             path="/auditor/inprogress"
             element={
-              <ProtectedRoute allowedRoles={[2]}>
+              <ProtectedRoute allowedRoles={[ROLES.AUDITOR]}>
                 <DashboardLayout role="auditor">
                   <InProgressAudits />
                 </DashboardLayout>
@@ -677,7 +512,7 @@ function App() {
           />
 
           <Route path='/auditor/declinedAudits' element={
-            <ProtectedRoute allowedRoles={[2]}>
+            <ProtectedRoute allowedRoles={[ROLES.AUDITOR]}>
               <DashboardLayout role="auditor">
                 <DeclinedAudits />
               </DashboardLayout>
@@ -687,7 +522,7 @@ function App() {
           <Route
             path='/auditor/databreachscanner/'
             element={
-              <ProtectedRoute allowedRoles={[2]}>
+              <ProtectedRoute allowedRoles={[ROLES.AUDITOR]}>
                 <DashboardLayout role="auditor">
                   <DataBreachScanner />
                 </DashboardLayout>
@@ -698,7 +533,7 @@ function App() {
           <Route
             path='/auditor/consentscanner/'
             element={
-              <ProtectedRoute allowedRoles={[2]}>
+              <ProtectedRoute allowedRoles={[ROLES.AUDITOR]}>
                 <DashboardLayout role="auditor">
                   <ConsentScanner />
                 </DashboardLayout>
@@ -709,15 +544,15 @@ function App() {
           <Route
             path="/consent-management/:publicAuditId"
             element={
-              <ProtectedRoute allowedRoles={[2]}>
+              <ProtectedRoute allowedRoles={[ROLES.AUDITOR]}>
                 <ConsentAutoAudit />
               </ProtectedRoute>
             }
           />
-          <Route
+          {/* <Route
             path="/consent-auto-audit"
             element={
-              <ProtectedRoute allowedRoles={[2]}>
+              <ProtectedRoute allowedRoles={[ROLES.AUDITOR]}>
                 <ConsentAutoAudit />
               </ProtectedRoute>
             }
@@ -726,23 +561,23 @@ function App() {
           <Route
             path="/consent-scanner/:auditId"
             element={
-              <ProtectedRoute allowedRoles={[2]}>
+              <ProtectedRoute allowedRoles={[ROLES.AUDITOR]}>
                 <ConsentAuditDemo />
               </ProtectedRoute>
             }
-          />
+          /> */}
 
-          <Route
+          {/* <Route
             path='/admin/consentv2/demo'
             element={
-              <ProtectedRoute allowedRoles={[2]}>
+              <ProtectedRoute allowedRoles={[ROLES.AUDITOR]}>
                 <ConsentAuditDemo />
               </ProtectedRoute>
             }
-          />
+          /> */}
 
           <Route path='/consent/view/' element={
-            <ProtectedRoute allowedRoles={[2]}>
+            <ProtectedRoute allowedRoles={[ROLES.AUDITOR]}>
               <ScannerResultViewer />
             </ProtectedRoute>
           } />
@@ -751,7 +586,7 @@ function App() {
           <Route
             path="/auditdashboard"
             element={
-              <ProtectedRoute allowedRoles={[2]}>
+              <ProtectedRoute allowedRoles={[ROLES.AUDITOR]}>
                 <AuditorDashboard />
               </ProtectedRoute>
             }
@@ -760,7 +595,7 @@ function App() {
           <Route
             path="/auditor/newaudits"
             element={
-              <ProtectedRoute allowedRoles={[2]}>
+              <ProtectedRoute allowedRoles={[ROLES.AUDITOR]}>
                 <NewAudits />
               </ProtectedRoute>
             }
@@ -769,21 +604,21 @@ function App() {
           <Route
             path="/auditor/acceptedAudits"
             element={
-              <ProtectedRoute allowedRoles={[2]}>
+              <ProtectedRoute allowedRoles={[ROLES.AUDITOR]}>
                 <AcceptedAudits />
               </ProtectedRoute>
             }
           />
           <Route path='/auditor/pendingAudits'
             element={
-              <ProtectedRoute allowedRoles={[2]}>
+              <ProtectedRoute allowedRoles={[ROLES.AUDITOR]}>
                 <PendingAssignments />
               </ProtectedRoute>
             } />
           <Route
             path="/auditor/ongoingaudits"
             element={
-              <ProtectedRoute allowedRoles={[2]}>
+              <ProtectedRoute allowedRoles={[ROLES.AUDITOR]}>
                 <OngoingAudits />
               </ProtectedRoute>
             }
@@ -792,7 +627,7 @@ function App() {
           <Route
             path='/auditor/ongoing/:id'
             element={
-              <ProtectedRoute allowedRoles={[2]}>
+              <ProtectedRoute allowedRoles={[ROLES.AUDITOR]}>
                 <ViewOngoingAudit />
               </ProtectedRoute>
             }
@@ -802,7 +637,7 @@ function App() {
           <Route
             path="/new-ui/*"
             element={
-              <ProtectedRoute allowedRoles={[1, 2, 3]}>
+              <ProtectedRoute allowedRoles={[ROLES.ADMIN, ROLES.AUDITOR, ROLES.AUDITEE]}>
                 <NewUIRoot />
               </ProtectedRoute>
             }

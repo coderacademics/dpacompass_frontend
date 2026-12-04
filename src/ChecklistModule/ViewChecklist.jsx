@@ -108,6 +108,7 @@ const ViewChecklist = () => {
 
             const data = await res.json();
             setChecklists(data.data || []);
+            
         } catch {
             toast.error("Failed to fetch checklist");
         }
@@ -145,6 +146,7 @@ const ViewChecklist = () => {
 
     useEffect(() => {
         fetchAllData();
+        
     }, []);
 
     // ================= ACTIONS =================
@@ -337,7 +339,7 @@ const ViewChecklist = () => {
                         </span>
 
                         <span className="text-base font-semibold text-slate-700">
-                            v{item.version}
+                            {item.version}
                         </span>
                     </div>
 
@@ -408,7 +410,7 @@ const ViewChecklist = () => {
 
                 {isOpen && (
                     <div className="border-t border-slate-200 bg-slate-50 p-5 lg:p-7">
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
 
                             {/* APPLICATION TYPES */}
 
@@ -474,7 +476,7 @@ const ViewChecklist = () => {
 
                             {/* EVIDENCE */}
 
-                            <div className="bg-white border border-slate-200 rounded-xl p-5">
+                            {/* <div className="bg-white border border-slate-200 rounded-xl p-5">
                                 <div className="flex items-center gap-2 mb-4">
                                     <FiFileText
                                         className="text-blue-600"
@@ -502,7 +504,65 @@ const ViewChecklist = () => {
                                         </p>
                                     )}
                                 </div>
+                            </div> */}
+                        </div>
+
+                        {/* TECHNICAL SUB-CHECKS */}
+                        <div className="mt-5 bg-white border border-slate-200 rounded-xl p-5">
+                            <div className="flex items-center justify-between gap-3 mb-4">
+                                <div className="flex items-center gap-2">
+                                    <FiClipboard className="text-blue-600" size={19} />
+                                    <h4 className="text-sm font-bold text-[#173B70]">
+                                        Technical Sub-checks
+                                    </h4>
+                                </div>
+                                <span className="px-3 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-100 text-xs font-semibold">
+                                    {Array.isArray(item.sub_checks) ? item.sub_checks.length : 0} Sub-checks
+                                </span>
                             </div>
+
+                            {Array.isArray(item.sub_checks) && item.sub_checks.length > 0 ? (
+                                <div className="space-y-3">
+                                    {item.sub_checks.map((subCheck) => {
+                                        const sourceModule = subCheck.source_module;
+                                        const sourceModuleName =
+                                            typeof sourceModule === "object"
+                                                ? sourceModule?.name || sourceModule?.title || sourceModule?.module_name
+                                                : sourceModule;
+
+                                        return (
+                                            <div
+                                                key={subCheck.id}
+                                                className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3"
+                                            >
+                                                <div className="min-w-0">
+                                                    <p className="text-sm font-semibold text-slate-800">
+                                                        {subCheck.name || "Untitled sub-check"}
+                                                    </p>
+                                                    {sourceModuleName && (
+                                                        <p className="mt-1 text-xs text-slate-500">
+                                                            Source Module: {sourceModuleName}
+                                                        </p>
+                                                    )}
+                                                </div>
+                                                <span
+                                                    className={`inline-flex w-fit shrink-0 rounded-full border px-3 py-1 text-xs font-semibold ${
+                                                        String(subCheck.evaluation_mode || "").toUpperCase() === "MANUAL"
+                                                            ? "border-amber-200 bg-amber-50 text-amber-700"
+                                                            : "border-blue-200 bg-blue-50 text-blue-700"
+                                                    }`}
+                                                >
+                                                    {subCheck.evaluation_mode || "Not specified"}
+                                                </span>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            ) : (
+                                <p className="text-sm text-slate-400">
+                                    No technical sub-checks configured for this checklist.
+                                </p>
+                            )}
                         </div>
                     </div>
                 )}

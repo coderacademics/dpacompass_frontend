@@ -19,6 +19,8 @@ export default function ViewChecklist() {
 
             const res = await fetchWithAuth("/api/checklists/checklists/");
             const data = await res.json();
+            console.log("checklist manage:",data);
+            
 
             if (res.ok) {
                 setChecklists(data.data);

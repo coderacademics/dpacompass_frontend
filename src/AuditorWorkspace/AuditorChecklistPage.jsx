@@ -28,6 +28,10 @@ import {
 import { fetchWithAuth } from "../utilities/fetchWithAuth";
 import { startSelfCheckDataBreachScanner } from "../utilities/selfCheckApi";
 import { getSelfCheckBreachScanStatus } from "../utilities/breachApi";
+import {
+    startSelfCheckConsentScan,
+    getConsentScanStatus,
+} from "../AuditeeDashboard/Tools/ConsentScanner/selfCheckConsentApi";
 
 
 const extractBreachScanRecords = (response) => {
@@ -86,8 +90,16 @@ const hasAnyEmptyChecklistStatus = (checklistData) => {
     if (checklistItems.length === 0) return false;
 
     return checklistItems.some((item) => {
-        const status = item?.status;
-        return status === null || status === undefined || String(status).trim() === "";
+        const subChecks = Array.isArray(item?.sub_checks) ? item.sub_checks : [];
+
+        // Items with sub-checks are evaluated at sub-check level.
+        // Items without sub-checks are evaluated directly at parent level.
+        const responseItems = subChecks.length ? subChecks : [item];
+
+        return responseItems.some((responseItem) => {
+            const status = responseItem?.status;
+            return status === null || status === undefined || String(status).trim() === "";
+        });
     });
 };
 
@@ -135,7 +147,7 @@ export default function AuditorChecklistPage() {
     const handleMapToChecklist = useCallback(async (publicAuditId) => {
         const scannerPublicAuditId = publicAuditId;
         console.log("testing");
-        
+
         if (!scannerPublicAuditId) {
             console.error("[Breach checklist mapping] Aborted: Public Audit ID missing.");
             setNotification({
@@ -234,6 +246,58 @@ export default function AuditorChecklistPage() {
             console.groupEnd();
         }
     }, []);
+
+    // Start Consent Management scan using the existing Self-Check Consent API.
+    const startConsentScan = useCallback(
+        async ({
+            url,
+            public_audit_id: scannerAuditId,
+            dpacompass_username: dpacompassUsername,
+            mode,
+            username = "",
+            password = "",
+            authentication_required = false,
+        }) => {
+            if (!scannerAuditId) {
+                throw new Error("Public Audit ID is missing.");
+            }
+
+            if (!url?.trim()) {
+                throw new Error("Application URL is missing.");
+            }
+
+            if (!dpacompassUsername?.trim()) {
+                throw new Error("DPACOMPASS username is missing. Please sign in again.");
+            }
+
+            return startSelfCheckConsentScan({
+                url: url.trim(),
+                public_audit_id: String(scannerAuditId),
+                username,
+                password,
+                authentication_required,
+                dpacompass_username: dpacompassUsername,
+                mode,
+            });
+        },
+        []
+    );
+
+    const getConsentScanStatusForAudit = useCallback(
+        async (value) => {
+            const scannerAuditId =
+                typeof value === "string"
+                    ? value
+                    : value?.publicAuditId || value?.public_audit_id;
+
+            if (!scannerAuditId) {
+                throw new Error("Public Audit ID is missing.");
+            }
+
+            return getConsentScanStatus(String(scannerAuditId));
+        },
+        []
+    );
 
     // Start the PII-in-Transit / Data Breach scanner using this audit's
     // existing Public Audit ID and application URL.
@@ -583,28 +647,33 @@ export default function AuditorChecklistPage() {
     });
 
 
+    const getSubCheckResponseKey = (checklistId, subCheck) =>
+        `${checklistId}__subcheck__${subCheck.subcheck_id ?? subCheck.id}`;
+
     const normalizeDomains = (data) => {
-
         const domainList = data?.domains || [];
-
         const initialResponses = {};
 
-        domainList.forEach(domain => {
+        domainList.forEach((domain) => {
+            (domain.checklists || []).forEach((item) => {
+                const subChecks = Array.isArray(item.sub_checks) ? item.sub_checks : [];
 
-            (domain.checklists || []).forEach(item => {
-
-                initialResponses[item.checklist_id] =
-                    getChecklistResponse(item);
-
+                if (subChecks.length > 0) {
+                    subChecks.forEach((subCheck) => {
+                        const key = getSubCheckResponseKey(item.checklist_id, subCheck);
+                        initialResponses[key] = getChecklistResponse(subCheck);
+                    });
+                } else {
+                    // A checklist item without sub-checks is one response unit itself.
+                    initialResponses[String(item.checklist_id)] = getChecklistResponse(item);
+                }
             });
-
         });
 
         return {
             domains: domainList,
             responses: initialResponses,
         };
-
     };
 
 
@@ -625,6 +694,7 @@ export default function AuditorChecklistPage() {
             // STEP 2: FETCH AUDITOR CHECKLIST
             // ==========================================
             const data = await getAuditorChecklist(publicAuditId);
+            console.log(data);
 
             if (!data || !Array.isArray(data.domains)) {
                 throw new Error(
@@ -695,28 +765,22 @@ export default function AuditorChecklistPage() {
     // RESPONSE CHANGE HANDLER
     // ==========================================
 
-    const handleResponseChange = (checklistId, field, value) => {
-
-        setResponses(prev => ({
-
+    const handleResponseChange = (responseKey, field, value) => {
+        setResponses((prev) => ({
             ...prev,
-
-            [checklistId]: {
-
-                ...prev[checklistId],
-
+            [responseKey]: {
+                ...(prev[responseKey] || {
+                    status: "",
+                    comments: "",
+                    existingEvidence: [],
+                    newEvidence: [],
+                }),
                 [field]: value,
-
             },
-
         }));
 
-        // Clear previous notification while editing
-        setNotification({
-            type: "",
-            message: "",
-        });
-
+        // Clear previous notification while editing.
+        setNotification({ type: "", message: "" });
     };
 
     //----------------------------------------
@@ -809,15 +873,12 @@ export default function AuditorChecklistPage() {
     // DIRTY CHECK
     // ==========================================
 
-    const isResponseDirty = (checklistId) => {
-
-        const current = responses[checklistId];
-
-        const saved = savedResponses[checklistId];
+    const isResponseDirty = (responseKey) => {
+        const current = responses[responseKey];
+        const saved = savedResponses[responseKey];
 
         if (!current) return false;
 
-        // New checklist response
         if (!saved) {
             return Boolean(
                 current.status ||
@@ -827,26 +888,13 @@ export default function AuditorChecklistPage() {
             );
         }
 
-        const statusChanged =
-            current.status !== saved.status;
-
-        const commentsChanged =
-            current.comments !== saved.comments;
-
-        const existingEvidenceChanged =
-            JSON.stringify(current.existingEvidence) !==
-            JSON.stringify(saved.existingEvidence);
-
-        const newEvidenceAdded =
-            current.newEvidence?.length > 0;
-
         return (
-            statusChanged ||
-            commentsChanged ||
-            existingEvidenceChanged ||
-            newEvidenceAdded
+            current.status !== saved.status ||
+            current.comments !== saved.comments ||
+            JSON.stringify(current.existingEvidence || []) !==
+                JSON.stringify(saved.existingEvidence || []) ||
+            (current.newEvidence?.length || 0) > 0
         );
-
     };
 
 
@@ -854,259 +902,130 @@ export default function AuditorChecklistPage() {
     // SAVE INDIVIDUAL CHECKLIST ROW
     // ==========================================
 
-    const handleSaveRow = async (item) => {
-
+    const handleSaveRow = async (
+        item,
+        subCheck = null,
+        responseData = null
+    ) => {
         const checklistId = item.checklist_id;
+        const subCheckId = subCheck
+            ? (subCheck.subcheck_id ?? subCheck.id)
+            : null;
+        const responseKey = subCheck
+            ? getSubCheckResponseKey(checklistId, subCheck)
+            : String(checklistId);
 
-        const current = responses[checklistId];
+        const sourceResponse = responseData || responses[responseKey] || {};
+        const current = {
+            ...cloneResponse(sourceResponse),
+            newEvidence: Array.isArray(sourceResponse?.newEvidence)
+                ? [...sourceResponse.newEvidence]
+                : [],
+        };
 
-        if (!current) return;
-
-        // Prevent duplicate save requests
-        if (savingId !== null) return;
-
-        // Status is mandatory
         if (!current.status) {
-
+            const label = subCheck
+                ? `sub-check ${subCheckId}`
+                : `checklist item ${item.code || checklistId}`;
             setNotification({
                 type: "error",
-                message: `Please select a compliance status for ${item.code}.`,
+                message: `Please select a compliance status for ${label}.`,
             });
-
-            return;
-
+            throw new Error("Compliance status is required.");
         }
 
-        if (!isResponseDirty(checklistId)) {
-
-            setNotification({
-                type: "info",
-                message: `${item.code} has no unsaved changes.`,
-            });
-
-            return;
-
-        }
-
-
-        // Capture snapshot before API request
-        const submittedSnapshot = cloneResponse(current);
-
-        setSavingId(checklistId);
-
-        setNotification({
-            type: "",
-            message: "",
-        });
-
+        setSavingId(responseKey);
 
         try {
-
-            // Save one checklist item independently.
-            // Evidence must be submitted as multipart/form-data
-            // by the service layer.
-            const result = await saveAuditorResponse(
+            await saveAuditorResponse(
                 publicAuditId,
                 checklistId,
-                submittedSnapshot
+                current,
+                subCheckId
             );
 
+            // Keep both editable and saved snapshots in sync only after API success.
+            const savedSnapshot = {
+                ...current,
+                newEvidence: [],
+            };
 
-            // Build confirmed saved response.
-            // If the backend returns the updated checklist item,
-            // normalize its actual evidence URLs and IDs.
-            let confirmedResponse;
-
-            const savedItem =
-                result?.data?.checklist ||
-                result?.checklist ||
-                result?.data ||
-                result;
-
-            if (
-                savedItem &&
-                typeof savedItem === "object" &&
-                (
-                    savedItem.checklist_id ||
-                    Object.prototype.hasOwnProperty.call(
-                        savedItem,
-                        "evidence"
-                    )
-                )
-            ) {
-
-                confirmedResponse =
-                    getChecklistResponse(savedItem);
-
-            } else {
-
-                // Fallback for APIs that return only success/message.
-                // Newly uploaded files are not given fabricated URLs.
-                confirmedResponse = {
-                    ...submittedSnapshot,
-                    newEvidence: [],
-                };
-
-            }
-
-
-            // Update saved state
-            setSavedResponses(prev => ({
-
+            setResponses((prev) => ({
                 ...prev,
-
-                [checklistId]: cloneResponse(confirmedResponse),
-
+                [responseKey]: savedSnapshot,
             }));
-
-
-            // Update editable state.
-            // Preserve edits made while the request was running.
-            setResponses(prev => {
-
-                const latest = prev[checklistId];
-
-                if (!latest) return prev;
-
-                const submittedFileNames =
-                    submittedSnapshot.newEvidence.map(file => file.name);
-
-                const remainingNewFiles =
-                    (latest.newEvidence || []).filter(
-                        file => !submittedFileNames.includes(file.name)
-                    );
-
-                const currentStillMatchesSnapshot =
-                    latest.status === submittedSnapshot.status &&
-                    latest.comments === submittedSnapshot.comments;
-
-                return {
-
-                    ...prev,
-
-                    [checklistId]: {
-
-                        ...(currentStillMatchesSnapshot
-                            ? cloneResponse(confirmedResponse)
-                            : latest),
-
-                        // Do not discard evidence added during the request.
-                        newEvidence: remainingNewFiles,
-
-                    },
-
-                };
-
-            });
-
+            setSavedResponses((prev) => ({
+                ...prev,
+                [responseKey]: cloneResponse(savedSnapshot),
+            }));
 
             setNotification({
                 type: "success",
-                message: `${item.code} saved successfully.`,
+                message: subCheck
+                    ? `Sub-check ${subCheckId} saved successfully.`
+                    : `${item.code || "Checklist item"} saved successfully.`,
             });
-
-
-        } catch (err) {
-
-            console.error("Checklist save error:", err);
-
+        } catch (error) {
             setNotification({
                 type: "error",
-                message:
-                    err.message ||
-                    `Failed to save ${item.code}.`,
+                message: error.message || "Unable to save checklist response.",
             });
-
+            throw error;
         } finally {
-
             setSavingId(null);
-
         }
-
     };
 
+    // Restore either a parent-only response or an individual sub-check
+    // to its last successfully saved state.
+    const handleClearRow = (item, subCheck = null) => {
+        const responseKey = subCheck
+            ? getSubCheckResponseKey(item.checklist_id, subCheck)
+            : String(item.checklist_id);
 
-    // ==========================================
-    // CLEAR INDIVIDUAL CHECKLIST ROW
-    // ==========================================
+        if (savingId === responseKey) return;
 
-    const handleClearRow = (item) => {
-
-        const checklistId = item.checklist_id;
-
-        // Do not allow clearing while the row is being saved.
-        if (savingId === checklistId) return;
-
-        const saved = savedResponses[checklistId];
-
-        setResponses(prev => ({
-
+        const saved = savedResponses[responseKey];
+        setResponses((prev) => ({
             ...prev,
-
-            [checklistId]: saved
+            [responseKey]: saved
                 ? cloneResponse(saved)
-                : {
-                    status: "",
-                    comments: "",
-                    existingEvidence: [],
-                    newEvidence: [],
-                },
-
+                : { status: "", comments: "", existingEvidence: [], newEvidence: [] },
         }));
 
         setNotification({
             type: "info",
-            message: `${item.code} has been reset to its last saved state.`,
+            message: subCheck
+                ? `Sub-check ${subCheck.subcheck_id ?? subCheck.id} has been reset to its last saved state.`
+                : `${item.code || "Checklist item"} has been reset to its last saved state.`,
         });
-
     };
 
-
-    // ==========================================
-    // PROGRESS CALCULATION
-    // ==========================================
-
+    // Progress is a component-level hook and must remain outside event handlers.
     const progress = useMemo(() => {
+        const checklistItems = domains.flatMap((domain) => domain.checklists || []);
 
-        const checklistItems = domains.flatMap(
-            domain => domain.checklists || []
-        );
+        // Each sub-check is a response unit. A checklist item with no
+        // sub-checks contributes one parent-level response unit.
+        const responseKeys = checklistItems.flatMap((item) => {
+            const subChecks = Array.isArray(item.sub_checks) ? item.sub_checks : [];
+            return subChecks.length
+                ? subChecks.map((subCheck) =>
+                    getSubCheckResponseKey(item.checklist_id, subCheck)
+                )
+                : [String(item.checklist_id)];
+        });
 
-        const total = checklistItems.length;
-
-        const completed = checklistItems.filter(item => {
-
-            return Boolean(
-                savedResponses[item.checklist_id]?.status
-            );
-
-        }).length;
-
-
+        const total = responseKeys.length;
+        const completed = responseKeys.filter(
+            (key) => Boolean(savedResponses[key]?.status)
+        ).length;
         const pending = total - completed;
+        const percentage = total ? Math.round((completed / total) * 100) : 0;
+        const unsaved = responseKeys.filter((key) => isResponseDirty(key)).length;
 
-        const percentage = total
-            ? Math.round((completed / total) * 100)
-            : 0;
-
-
-        const unsaved = checklistItems.filter(item => {
-
-            return isResponseDirty(item.checklist_id);
-
-        }).length;
-
-
-        return {
-            total,
-            completed,
-            pending,
-            percentage,
-            unsaved,
-        };
-
+        return { total, completed, pending, percentage, unsaved };
     }, [domains, savedResponses, responses]);
-
 
     // ==========================================
     // UI: enterprise light workspace
@@ -1151,7 +1070,7 @@ export default function AuditorChecklistPage() {
         <div className="w-full min-w-0 text-slate-900">
             {/* Report generation confirmation: preserves original finalization flow */}
             {showGenerateModal && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-[2px]">
+                <div className="fixed inset-0 z-100 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-[2px]">
                     <div
                         className="w-full max-w-lg overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
                         role="dialog"
@@ -1211,7 +1130,7 @@ export default function AuditorChecklistPage() {
                 </div>
             )}
 
-            <div className="mx-auto w-full max-w-[1500px] space-y-6">
+            <div className="mx-auto w-full max-w-375 space-y-6">
                 {/* Navigation and page identity */}
                 <div className="flex flex-wrap items-center justify-between gap-4">
                     <button
@@ -1233,7 +1152,7 @@ export default function AuditorChecklistPage() {
                                 <ClipboardList size={24} aria-hidden="true" />
                             </div>
                             <div className="min-w-0">
-                                <p className="mb-1 text-xs font-bold uppercase tracking-[0.1em] text-slate-500">Audit management</p>
+                                <p className="mb-1 text-xs font-bold uppercase tracking-widest text-slate-500">Audit management</p>
                                 <h1 className="text-2xl font-bold tracking-tight text-slate-900 md:text-[28px]">Auditor Checklist</h1>
                                 <p className="mt-2 break-all text-sm text-slate-500">
                                     Public Audit ID: <span className="font-semibold text-slate-700">{audit?.public_audit_id || publicAuditId}</span>
@@ -1271,7 +1190,7 @@ export default function AuditorChecklistPage() {
                             <span className="rounded-xl bg-blue-50 p-2.5 text-blue-700"><ClipboardList size={22} /></span>
                             <div>
                                 <h2 id="audit-progress-heading" className="text-base font-bold text-slate-900 md:text-lg">Audit Completion</h2>
-                                <p className="mt-1 text-sm text-slate-500">Progress based on saved checklist responses</p>
+                                <p className="mt-1 text-sm text-slate-500">Progress based on saved response units (checklist items or sub-checks)</p>
                             </div>
                         </div>
                         <span className="text-2xl font-bold tabular-nums text-blue-800 md:text-3xl">{progress.percentage}%</span>
@@ -1291,11 +1210,11 @@ export default function AuditorChecklistPage() {
                     <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
                         <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
                             <p className="text-2xl font-bold tabular-nums text-slate-900">{progress.total}</p>
-                            <p className="mt-1 text-xs font-medium text-slate-600 sm:text-sm">Total Questions</p>
+                            <p className="mt-1 text-xs font-medium text-slate-600 sm:text-sm">Total Responses</p>
                         </div>
                         <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
                             <p className="text-2xl font-bold tabular-nums text-emerald-700">{progress.completed}</p>
-                            <p className="mt-1 text-xs font-medium text-slate-600 sm:text-sm">Saved Responses</p>
+                            <p className="mt-1 text-xs font-medium text-slate-600 sm:text-sm">Completed Responses</p>
                         </div>
                         <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
                             <p className="text-2xl font-bold tabular-nums text-amber-700">{progress.pending}</p>
@@ -1342,6 +1261,8 @@ export default function AuditorChecklistPage() {
                                 applicationUrl={applicationUrl}
                                 startDataBreachScan={startDataBreachScan}
                                 getDataBreachScanStatus={getDataBreachScanStatus}
+                                startConsentScan={startConsentScan}
+                                getConsentScanStatus={getConsentScanStatusForAudit}
                                 defaultOpen={index === 0}
                             />
                         ))
