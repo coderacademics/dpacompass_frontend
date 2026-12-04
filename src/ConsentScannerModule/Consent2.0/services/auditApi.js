@@ -1,4 +1,3 @@
-const API_BASE_URL = import.meta.env.VITE_CONSENT_API_BASE_URL;
 import { CONSENT_API_BASE_URL } from "../../../config";
 
 if (!CONSENT_API_BASE_URL) {

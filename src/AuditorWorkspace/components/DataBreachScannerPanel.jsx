@@ -89,11 +89,17 @@ export default function DataBreachScannerPanel({
     startScan,
     getScanStatus,
     onClose,
+    onScanCompleted,
 }) {
     const navigate = useNavigate();
     const timerRef = useRef(null);
     const pollingRef = useRef(false);
     const scanStateRef = useRef(null);
+    const completionNotifiedRef = useRef(false);
+    const onScanCompletedRef = useRef(onScanCompleted);
+
+
+
 
     const [scanState, setScanState] = useState(() => {
         const saved = readSavedScan(publicAuditId);
@@ -106,7 +112,36 @@ export default function DataBreachScannerPanel({
         };
     });
 
-    scanStateRef.current = scanState;
+    scanStateRef.current = scanState; X
+    // Keep the latest callback without restarting the completion effect.
+    useEffect(() => {
+        onScanCompletedRef.current = onScanCompleted;
+    }, [onScanCompleted]);
+
+    // Reset completion notification when the audit changes.
+    useEffect(() => {
+        completionNotifiedRef.current = false;
+    }, [publicAuditId]);
+
+    // Notify the parent exactly once when the scan is completed.
+    useEffect(() => {
+        if (scanState.status !== "completed") return;
+
+        if (completionNotifiedRef.current) return;
+
+        completionNotifiedRef.current = true;
+
+        console.info(
+            "[Breach scanner] Scan completed. Triggering checklist refresh."
+        );
+
+        onScanCompletedRef.current?.();
+
+    }, [scanState.status, publicAuditId]);
+
+
+
+
 
     const persistState = useCallback((nextState) => {
         scanStateRef.current = nextState;
@@ -136,17 +171,21 @@ export default function DataBreachScannerPanel({
 
     // Poll continuously while pending/running. Polls are sequential to prevent
     // overlapping status requests and continue after the panel is closed/reopened.
+
     useEffect(() => {
-        if (!["pending", "running"].includes(scanState.status)) return undefined;
+        if (!["pending", "running"].includes(scanState.status)) {
+            return undefined;
+        }
 
         let cancelled = false;
+        let timeoutId = null;
 
         const poll = async () => {
-            if (cancelled || pollingRef.current) return;
+            if (cancelled) return;
 
-            pollingRef.current = true;
             try {
                 const response = await getScanStatus({ publicAuditId });
+
                 if (cancelled) return;
 
                 const nextStatus = normalizeStatus(
@@ -156,6 +195,7 @@ export default function DataBreachScannerPanel({
                 );
 
                 const currentState = scanStateRef.current || scanState;
+
                 const nextState = {
                     ...currentState,
                     status: nextStatus,
@@ -169,20 +209,22 @@ export default function DataBreachScannerPanel({
                 };
 
                 persistState(nextState);
+
             } catch (pollError) {
                 if (!cancelled) {
                     const currentState = scanStateRef.current || scanState;
-                    const nextState = {
+
+                    persistState({
                         ...currentState,
-                        error: pollError?.message || "Could not refresh scan status. Retrying...",
+                        error:
+                            pollError?.message ||
+                            "Could not refresh scan status. Retrying...",
                         lastCheckedAt: new Date().toISOString(),
-                    };
-                    persistState(nextState);
+                    });
                 }
             } finally {
-                pollingRef.current = false;
                 if (!cancelled) {
-                    timerRef.current = window.setTimeout(poll, 2500);
+                    timeoutId = window.setTimeout(poll, 5000);
                 }
             }
         };
@@ -191,15 +233,19 @@ export default function DataBreachScannerPanel({
 
         return () => {
             cancelled = true;
-            if (timerRef.current) {
-                window.clearTimeout(timerRef.current);
-                timerRef.current = null;
+
+            if (timeoutId) {
+                window.clearTimeout(timeoutId);
             }
-            pollingRef.current = false;
         };
-        // scanState.response updates each poll; status controls lifecycle.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [publicAuditId, scanState.status, getScanStatus, persistState]);
+
+    }, [
+        publicAuditId,
+        scanState.status,
+        getScanStatus,
+        persistState,
+    ]);
+
 
     const handleStartScan = async () => {
         if (!publicAuditId || !applicationUrl || !startScan) return;
@@ -213,6 +259,8 @@ export default function DataBreachScannerPanel({
             response: null,
             error: "",
         };
+
+        completionNotifiedRef.current = false;
         persistState(initialState);
 
         try {

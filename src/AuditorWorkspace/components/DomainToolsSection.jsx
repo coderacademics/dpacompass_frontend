@@ -21,6 +21,7 @@ export default function DomainToolsSection({
     getDataBreachScanStatus,
     startConsentScan,
     getConsentScanStatus,
+    onScanCompleted,
 }) {
     const navigate = useNavigate();
 
@@ -161,6 +162,7 @@ export default function DomainToolsSection({
                                     onClose={() =>
                                         setBreachScannerOpen(false)
                                     }
+                                    onScanCompleted={onScanCompleted}
                                 />
                             )}
 

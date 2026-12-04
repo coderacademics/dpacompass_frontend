@@ -27,6 +27,7 @@ export default function DomainAccordion({
     startConsentScan,
     getConsentScanStatus,
     defaultOpen = false,
+    onScanCompleted,
 }) {
     const [open, setOpen] = useState(defaultOpen);
 
@@ -145,6 +146,7 @@ export default function DomainAccordion({
                         getDataBreachScanStatus={getDataBreachScanStatus}
                         startConsentScan={startConsentScan}
                         getConsentScanStatus={getConsentScanStatus}
+                        onScanCompleted={onScanCompleted}
                     />
 
                     <div className="space-y-4">

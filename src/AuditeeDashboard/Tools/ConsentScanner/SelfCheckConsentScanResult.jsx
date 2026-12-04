@@ -11,6 +11,7 @@ import {
   getConsentStepResult,
   getConsentStepFindings,
 } from "./selfCheckConsentApi";
+import { CONSENT_API_BASE_URL } from "../../../config";
 
 const VISIBLE_STEPS = [
   { id: "STEP-01", number: 1, apiNumber: 1, title: "Identify Personal Data Collection Points", description: "Review forms, fields and pages where personal data may be collected.", accent: "blue", icon: Fingerprint },
@@ -30,7 +31,7 @@ const unwrap = (v) => v?.data ?? v ?? {};
 // Resolve evidence URLs returned with localhost/127.0.0.1 hosts to the
 // Consent Scanner host configured for this frontend deployment.
 const CONSENT_MEDIA_BASE_URL = (
-  import.meta.env.VITE_CONSENT_API_BASE_URL
+  CONSENT_API_BASE_URL
 ).replace(/\/$/, "");
 
 const resolveConsentMediaUrl = (value) => {

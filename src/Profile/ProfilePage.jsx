@@ -18,7 +18,7 @@ import {
     getProfile,
     updateProfile,
     changePassword,
-} from "./services/ProfileService";
+} from "./services/profileService";
 
 const INITIAL_PROFILE = {
     first_name: "",

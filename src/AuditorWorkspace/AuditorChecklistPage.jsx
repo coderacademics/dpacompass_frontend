@@ -72,36 +72,15 @@ const getBreachRecordStatus = (record) => {
         record?.task_status ??
         record?.state ??
         ""
-    ).trim().toLowerCase().replaceAll("-", "_");
+    )
+        .trim()
+        .toLowerCase()
+        .replaceAll("-", "_");
 };
 
 
 // Return true when at least one checklist item has an empty status.
 // Scanner results should be mapped if any checklist row is still unfilled.
-const hasAnyEmptyChecklistStatus = (checklistData) => {
-    const domainList = Array.isArray(checklistData?.domains)
-        ? checklistData.domains
-        : [];
-
-    const checklistItems = domainList.flatMap((domain) =>
-        Array.isArray(domain?.checklists) ? domain.checklists : []
-    );
-
-    if (checklistItems.length === 0) return false;
-
-    return checklistItems.some((item) => {
-        const subChecks = Array.isArray(item?.sub_checks) ? item.sub_checks : [];
-
-        // Items with sub-checks are evaluated at sub-check level.
-        // Items without sub-checks are evaluated directly at parent level.
-        const responseItems = subChecks.length ? subChecks : [item];
-
-        return responseItems.some((responseItem) => {
-            const status = responseItem?.status;
-            return status === null || status === undefined || String(status).trim() === "";
-        });
-    });
-};
 
 export default function AuditorChecklistPage() {
 
@@ -139,8 +118,8 @@ export default function AuditorChecklistPage() {
     });
 
     // Prevent repeated checklist mapping while the status endpoint is polled.
-    const mappingRef = useRef(false);
-    const mappedAuditIdsRef = useRef(new Set());
+    // const mappingRef = useRef(false);
+    // const mappedAuditIdsRef = useRef(new Set());
 
     // Map completed scanner findings into the checklist using Public Audit ID.
     // This is triggered automatically when the scanner status becomes completed.
@@ -361,6 +340,7 @@ export default function AuditorChecklistPage() {
                 "RUNNING",
                 "PENDING",
                 "COMPLETED",
+                "FAILED"
             ];
 
             // Helper: prevent an API request from hanging indefinitely.
@@ -431,6 +411,7 @@ export default function AuditorChecklistPage() {
                 "running",
                 "pending",
                 "completed",
+                "failed"
             ];
 
             const recordsByStatus = [];
@@ -506,39 +487,15 @@ export default function AuditorChecklistPage() {
                         completedRecord,
                     });
 
-                    let checklistData = null;
-                    try {
-                        checklistData = await getAuditorChecklist(auditId);
-                    } catch (checklistError) {
-                        console.error(
-                            "[Breach checklist mapping] Could not fetch checklist to verify domain mapping.",
-                            checklistError
-                        );
-                    }
-
-                    if (!checklistData || !Array.isArray(checklistData.domains)) {
-                        console.error(
-                            "[Breach checklist mapping] Checklist data unavailable; cannot safely evaluate checklist statuses. Mapping skipped.",
-                            { publicAuditId: auditId }
-                        );
-                    } else {
-                        const hasEmptyStatus = hasAnyEmptyChecklistStatus(checklistData);
-
-                        if (hasEmptyStatus) {
-                            console.info(
-                                "[Breach checklist mapping] At least one checklist status is empty; mapping completed scanner results.",
-                                { publicAuditId: auditId }
-                            );
-
-                            // handleMapToChecklist expects the Public Audit ID string.
-                            await handleMapToChecklist(auditId);
-                        } else {
-                            console.info(
-                                "[Breach checklist mapping] No checklist statuses are empty; skipping scanner mapping.",
-                                { publicAuditId: auditId }
-                            );
-                        }
-                    }
+                    return {
+                        ...completedRecord,
+                        status: "completed",
+                    };
+                } if (completedRecord) {
+                    console.info("[Breach scanner status] Scan completed.", {
+                        publicAuditId: auditId,
+                        completedRecord,
+                    });
 
                     return {
                         ...completedRecord,
@@ -546,6 +503,29 @@ export default function AuditorChecklistPage() {
                     };
                 }
 
+
+                const failedRecord = recordsByStatus.find(
+                    (record) =>
+                        [
+                            "failed",
+                            "failure",
+                            "error",
+                        ].includes(String(record.status).toLowerCase())
+                );
+
+                if (failedRecord) {
+                    console.error("[Breach scanner status] Scan failed.", {
+                        publicAuditId: auditId,
+                        failedRecord,
+                    });
+
+                    return {
+                        ...failedRecord,
+                        status: "failed",
+                    };
+                }
+
+                
                 // Running scan.
                 const runningRecord = recordsByStatus.find(
                     (record) =>
@@ -597,7 +577,7 @@ export default function AuditorChecklistPage() {
                     "Scan queued. Waiting for the scanner status...",
             };
         },
-        [handleMapToChecklist]
+        []
     );
 
     // On page reload, check whether an earlier scanner run has completed.
@@ -892,11 +872,101 @@ export default function AuditorChecklistPage() {
             current.status !== saved.status ||
             current.comments !== saved.comments ||
             JSON.stringify(current.existingEvidence || []) !==
-                JSON.stringify(saved.existingEvidence || []) ||
+            JSON.stringify(saved.existingEvidence || []) ||
             (current.newEvidence?.length || 0) > 0
         );
     };
 
+
+    const refreshChecklistAfterScanner = useCallback(async () => {
+        if (!publicAuditId) return;
+
+        try {
+            console.info(
+                "[Breach scanner] Refreshing checklist after scanner completion."
+            );
+
+            const data = await getAuditorChecklist(publicAuditId);
+
+            if (!data || !Array.isArray(data.domains)) {
+                throw new Error("Invalid checklist response received.");
+            }
+
+            const normalized = normalizeDomains(data);
+
+            // Refresh domain and audit information.
+            setDomains(normalized.domains);
+            setAudit((previous) => ({
+                ...previous,
+                ...data,
+            }));
+
+            // Update saved responses from the backend.
+            const latestSavedResponses = Object.fromEntries(
+                Object.entries(normalized.responses).map(([key, value]) => [
+                    key,
+                    cloneResponse(value),
+                ])
+            );
+
+            setSavedResponses(latestSavedResponses);
+
+            // Preserve manually edited responses that have not been saved.
+            setResponses((currentResponses) => {
+                const mergedResponses = {
+                    ...normalized.responses,
+                };
+
+                Object.keys(normalized.responses).forEach((key) => {
+                    const current = currentResponses[key];
+                    const previousSaved = savedResponses[key];
+
+                    if (!current) return;
+
+                    const dirty = !previousSaved
+                        ? Boolean(
+                            current.status ||
+                            current.comments ||
+                            current.existingEvidence?.length ||
+                            current.newEvidence?.length
+                        )
+                        : (
+                            current.status !== previousSaved.status ||
+                            current.comments !== previousSaved.comments ||
+                            JSON.stringify(current.existingEvidence || []) !==
+                            JSON.stringify(previousSaved.existingEvidence || []) ||
+                            (current.newEvidence?.length || 0) > 0
+                        );
+
+                    if (dirty) {
+                        mergedResponses[key] = current;
+                    }
+                });
+
+                return mergedResponses;
+            });
+
+            setNotification({
+                type: "success",
+                message: "Scanner completed. Checklist responses have been refreshed.",
+            });
+
+            console.info("[Breach scanner] Checklist refreshed successfully.");
+
+        } catch (error) {
+            console.error(
+                "[Breach scanner] Checklist refresh failed:",
+                error
+            );
+
+            setNotification({
+                type: "error",
+                message:
+                    error.message ||
+                    "Scanner completed, but checklist refresh failed.",
+            });
+        }
+    }, [publicAuditId, savedResponses]);
 
     // ==========================================
     // SAVE INDIVIDUAL CHECKLIST ROW
@@ -1263,6 +1333,7 @@ export default function AuditorChecklistPage() {
                                 getDataBreachScanStatus={getDataBreachScanStatus}
                                 startConsentScan={startConsentScan}
                                 getConsentScanStatus={getConsentScanStatusForAudit}
+                                onScanCompleted={refreshChecklistAfterScanner}
                                 defaultOpen={index === 0}
                             />
                         ))

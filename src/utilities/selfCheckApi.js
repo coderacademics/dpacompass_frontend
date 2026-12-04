@@ -51,7 +51,7 @@ export const startSelfCheckConsentScanner = async ({
         username,
         password,
         authentication_required,
-        crawl_mode : mode
+        crawl_mode: mode
     });
 };
 // Start PII-in-Transit / Scanner.
@@ -60,19 +60,34 @@ export const startSelfCheckDataBreachScanner = async ({
     url,
     dpacompass_username
 }) => {
-    const userData = JSON.parse(
-        localStorage.getItem("user") || "{}"
-    );
-    console.log("PUBLIC AUDIT ID", publicAuditId);
-    
+    let userData = {};
+
+    try {
+        userData = JSON.parse(localStorage.getItem("user") || "{}");
+    } catch {
+        throw new Error("Invalid user session data.");
+    }
+
     if (!userData.username) {
         throw new Error("Username not found. Please sign in again.");
     }
 
+    if (!publicAuditId) {
+        throw new Error("Public Audit ID is required.");
+    }
+
+    if (!url?.trim()) {
+        throw new Error("Application URL is required.");
+    }
+
+    if (!dpacompass_username) {
+        throw new Error("DPACOMPASS username is required.");
+    }
+
     const payload = {
-        public_audit_id : publicAuditId,
-        url,
-        dpacompass_username
+        public_audit_id: publicAuditId,
+        url: url.trim(),
+        dpacompass_username,
     };
 
     const data = await breachApi("/api/scanner/webscan/", {

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { REPORT_GENERATION_BASE_URL } from "../config";
 import { fetchWithAuth } from "../utilities/fetchWithAuth";
 import {
     ArrowLeft,
@@ -25,7 +26,6 @@ import {
 // API CONFIGURATION
 // ============================================================
 const COMPLETED_AUDITS_ENDPOINT = `/api/audits/completed-both/`;
-const REPORT_GENERATION_BASE_URL = import.meta.env.VITE_REPORT_GENERATION_BASE_URL;
 // ============================================================
 // HELPERS
 // ============================================================

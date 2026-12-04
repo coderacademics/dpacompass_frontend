@@ -10,7 +10,7 @@ import {
     CheckCircle2,
 } from "lucide-react";
 
-import { validatePasswordChange } from "../utils/profileValidation";
+import { validatePasswordChange } from "../utils/ProfileValidation";
 
 export default function ChangePasswordModal({
     open,

@@ -32,14 +32,20 @@ export const breachApi = async (endpoint, options = {}) => {
 
 
 export const getSelfCheckBreachScanStatus = async (status) => {
-    const userData = JSON.parse(localStorage.getItem("user") || "{}");
+    let userData = {};
+
+    try {
+        userData = JSON.parse(localStorage.getItem("user") || "{}");
+    } catch {
+        throw new Error("Invalid user session data.");
+    }
+
     const username = userData.username;
 
     if (!username) {
         throw new Error("Username not found in localStorage.");
     }
-    
-    
+
     const response = await fetch(
         `${DATA_BREACH_API_BASE_URL}/api/scanner/webscan/status/`,
         {
@@ -54,11 +60,18 @@ export const getSelfCheckBreachScanStatus = async (status) => {
         }
     );
 
+    const data = await response.json().catch(() => ({}));
+
     if (!response.ok) {
-        throw new Error(`API request failed: ${response.status}`);
+        throw new Error(
+            data.message ||
+            data.error ||
+            data.detail ||
+            `Status API request failed: ${response.status}`
+        );
     }
 
-    return await response.json();
+    return data;
 };
 
 // ============================================================
